@@ -1,0 +1,100 @@
+import { computed, reactive, ref } from 'vue'
+import { songs as builtIn } from '../songs.js'
+import { loadSongs, recall, remember, removeSong, saveSong } from '../db.js'
+
+const COLORS = ['#2f7f9e', '#e8354a', '#5d9a3c', '#d6408f', '#7a62c9', '#ef7d22']
+const LICENSE = 'File của bạn, chỉ ở máy này'
+
+const own = ref([])
+const liked = reactive(new Set(recall('liked', [])))
+const notice = ref(null) // { text, undo? }
+const files = new Map() // id -> Blob; để ngoài reactive vì IndexedDB không lưu được Proxy
+let timer
+
+const all = computed(() => [...own.value, ...builtIn])
+
+function say(text, undo) {
+	clearTimeout(timer)
+	notice.value = { text, undo }
+	timer = setTimeout(() => { notice.value = null }, 7000)
+}
+
+function toggleLike(id) {
+	liked.has(id) ? liked.delete(id) : liked.add(id)
+	remember('liked', [...liked])
+}
+
+function readDuration(file) {
+	return new Promise((ok, fail) => {
+		const a = new Audio()
+		const url = URL.createObjectURL(file)
+		const done = fn => { clearTimeout(t); URL.revokeObjectURL(url); fn() }
+		const t = setTimeout(() => done(fail), 10000)
+		a.onloadedmetadata = () => { const d = a.duration; done(() => ok(d)) }
+		a.onerror = () => done(fail)
+		a.src = url
+	})
+}
+
+const record = song => ({ ...song, file: files.get(song.id) })
+
+async function store(song) {
+	try { await saveSong(record(song)); return true } catch { return false }
+}
+
+async function load() {
+	try {
+		const rows = await loadSongs()
+		rows.sort((a, b) => b.added - a.added)
+		own.value = rows.map(({ file, ...song }) => (files.set(song.id, file), song))
+	} catch { /* không có IndexedDB: vẫn nghe được nhạc có sẵn */ }
+}
+
+async function add(list) {
+	const bad = []
+	let good = 0, saved = true
+	for (const file of list) {
+		let duration
+		try { duration = await readDuration(file) } catch { bad.push(file.name); continue }
+		const name = file.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').trim()
+		const cut = name.indexOf(' - ')
+		const song = {
+			id: 'own-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+			title: cut > 0 ? name.slice(cut + 3) : name,
+			artist: cut > 0 ? name.slice(0, cut) : 'Chưa rõ nghệ sĩ',
+			color: COLORS[own.value.length % COLORS.length],
+			license: LICENSE, own: true, added: Date.now(),
+			duration: Number.isFinite(duration) ? duration : null,
+		}
+		files.set(song.id, file)
+		own.value.unshift(song)
+		good++
+		saved = await store(song) && saved
+	}
+	const parts = []
+	if (good) parts.push(`Đã thêm ${good} bài.`)
+	if (good && !saved) parts.push('Trình duyệt không cho lưu, nên bài sẽ mất khi đóng trang.')
+	if (bad.length) parts.push(`Không đọc được: ${bad.join(', ')}. Hãy thử file MP3, WAV hoặc M4A.`)
+	if (parts.length) say(parts.join(' '))
+}
+
+async function edit(song, title, artist) {
+	Object.assign(song, { title, artist })
+	if (!await store(song)) say('Chưa lưu được tên mới vào trình duyệt.')
+}
+
+async function remove(song) {
+	const at = own.value.findIndex(s => s.id === song.id)
+	if (at < 0) return
+	own.value.splice(at, 1)
+	try { await removeSong(song.id) } catch { /* bài chưa từng được lưu */ }
+	say(`Đã xoá “${song.title}”.`, () => {
+		own.value.splice(at, 0, song)
+		store(song)
+		notice.value = null
+	})
+}
+
+export function useLibrary() {
+	return { all, own, liked, notice, files, load, add, edit, remove, toggleLike, say }
+}

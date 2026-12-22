@@ -126,9 +126,10 @@ def noise_hit(sec, decay, tone=0):
 
 
 def lowpass(x, fc):
-	F = np.fft.rfft(x)
-	f = np.fft.rfftfreq(len(x), 1 / SR)
-	return np.fft.irfft(F / (1 + (f / fc) ** 2), len(x))
+	size = 2 ** int(np.ceil(np.log2(len(x))))
+	F = np.fft.rfft(x, size)
+	f = np.fft.rfftfreq(size, 1 / SR)
+	return np.fft.irfft(F / (1 + (f / fc) ** 2), size)[:len(x)]
 
 
 class Song:
@@ -153,10 +154,10 @@ class Song:
 			v = vol * (1 + RNG.uniform(-.1, .1))
 			self.add(inst(m + up, d * self.b, **kw), at + t + RNG.uniform(0, human), v, pan, send)
 
-	def save(self, name, title, room=2.2, tone=9000, artist="Góc nhạc của tôi"):
+	def save(self, name, title, room=2.2, tone=9000, artist="Góc nhạc của tôi", rate="128k"):
 		n = int(room * SR)
 		t = np.arange(n) / SR
-		size = self.n + n
+		size = 2 ** int(np.ceil(np.log2(self.n + n)))
 		mix = np.empty((2, self.n))
 		for c in (0, 1):
 			ir = lowpass(RNG.standard_normal(n) * np.exp(-t * 6.9 / room), 3500)
@@ -168,7 +169,7 @@ class Song:
 		mix = np.tanh(mix / np.percentile(np.abs(mix), 99.7) * .75) * .88
 		pcm = (mix.T * 32767).astype("<i2").tobytes()
 		subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", "2",
-			"-i", "-", "-af", "loudnorm=I=-16:TP=-1.5", "-ar", str(SR), "-b:a", "128k",
+			"-i", "-", "-af", "loudnorm=I=-16:TP=-1.5", "-ar", str(SR), "-b:a", rate,
 			"-metadata", f"title={title}", "-metadata", f"artist={artist}",
 			"-metadata", "copyright=CC0 1.0", str(OUT / f"{name}.mp3")], input=pcm, check=True)
 		print(name, round(self.n / SR))

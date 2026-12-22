@@ -25,7 +25,7 @@ const emit = defineEmits(['play', 'like', 'menu'])
 </template>
 
 <style scoped>
-li { display: flex; align-items: center; border-radius: 10px; transition: background-color .2s; }
+li { content-visibility: auto; contain-intrinsic-size: auto 64px; display: flex; align-items: center; border-radius: 10px; transition: background-color .2s; }
 li:hover { background: var(--raise); }
 .main { flex: 1; display: grid; grid-template-columns: 48px minmax(0, 1.4fr) minmax(0, 1fr) 44px; align-items: center; gap: 14px; padding: 8px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .art { position: relative; --round: 6px; }

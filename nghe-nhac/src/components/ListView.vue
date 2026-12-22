@@ -8,7 +8,7 @@ import { usePlayer } from '../composables/usePlayer.js'
 
 const props = defineProps({ list: Object, empty: String })
 defineEmits(['menu'])
-const { liked, toggleLike, renamePlaylist, deletePlaylist } = useLibrary()
+const { all, liked, toggleLike, renamePlaylist, deletePlaylist } = useLibrary()
 const { current, playing, play, toggle } = usePlayer()
 
 const first = computed(() => props.list.songs[0])
@@ -18,7 +18,8 @@ const naming = ref(false)
 const name = ref('')
 const field = ref(null)
 
-const press = song => song.id === current.value.id ? toggle() : play(song, props.list.songs)
+// Phát từ kết quả tìm kiếm thì nghe tiếp cả thư viện, không quẩn trong vài kết quả
+const press = song => song.id === current.value.id ? toggle() : play(song, props.list.id === 'search' ? all.value : props.list.songs)
 
 async function startNaming() {
 	name.value = props.list.name

@@ -17,9 +17,16 @@ const pickOfNow = collection(moods.find(m => hour >= m.from && hour < m.to).id)
 const collections = moods.map(m => collection(m.id))
 const lately = ref(recent.value) // chốt lúc mở trang để kệ không nhảy khi đang bấm
 
+// Mỗi ngày một thứ tự khác, trong ngày thì giữ nguyên
+const day = new Date().toDateString()
+const rank = id => [...day + id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0
+const today = computed(() => [...all.value].sort((a, b) => rank(a.id) - rank(b.id)).slice(0, 14))
+const more = ['mood-mua', 'mood-cafe', 'mood-danca'].map(id => collection(id))
+
 const shelves = computed(() => [
-	{ id: 'all', name: 'Dành cho bạn', link: '#songs', songs: all.value },
+	{ id: 'all', name: 'Dành cho bạn', link: '#songs', songs: today.value },
 	{ id: 'recent', name: 'Vừa nghe gần đây', songs: pick(lately.value) },
+	...more.map(m => ({ id: m.id, name: m.name, link: '#' + m.id, songs: m.songs.slice(0, 12) })),
 ].filter(s => s.songs.length))
 
 const press = (song, list) => song.id === current.value.id ? toggle() : play(song, list)
@@ -62,14 +69,14 @@ const slide = (e, by) => {
 				<a v-for="m in collections" :key="m.id" class="tone" :href="'#' + m.id" :style="{ '--c': m.songs[0].color }">
 					<CoverFan :songs="m.songs" />
 					<b>{{ m.name }}</b>
-					<span>{{ m.note }}</span>
+					<span>{{ m.songs.length }} bài. {{ m.note }}</span>
 				</a>
 			</div>
 		</section>
 
 		<footer>
 			<h2>Nhạc sạch bản quyền</h2>
-			<p>Năm bài sáng tác riêng, phát hành theo CC0. Giai điệu của Bach, Beethoven và Gruber đã thuộc phạm vi công cộng, bản thu được tạo mới. File bạn thêm chỉ nằm trong trình duyệt này, không tải lên mạng, nên hãy giữ file gốc.</p>
+			<p>Các bài sáng tác riêng do máy tính soạn và tổng hợp âm thanh, phát hành theo CC0. Nhạc cổ điển, dân ca và Giáng sinh là giai điệu đã thuộc phạm vi công cộng, bản thu được tạo mới. File bạn thêm chỉ nằm trong trình duyệt này, không tải lên mạng, nên hãy giữ file gốc.</p>
 		</footer>
 	</div>
 </template>

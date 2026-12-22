@@ -1,8 +1,10 @@
 // Nhạc có sẵn. File nằm trong public/nhac, sinh ra từ tools/tao_nhac.py.
 // Thêm bài: chép mp3 vào public/nhac, bìa vuông vào public/bia, rồi thêm một dòng ở đây.
 // `color` là màu chủ đạo của bìa: cả giao diện đổi tông theo màu này khi bài được phát.
+import more from './songs-more.json' // 100 bài, sinh ra từ tools/tao_them.py
+
 const OWN = 'Sáng tác riêng, CC0'
-const PD = 'Phạm vi công cộng, bản thu tự tạo'
+const PD = 'Phạm vi công cộng'
 
 export const songs = [
 	{ id: 'hien-nha-chieu-mua', title: 'Hiên nhà chiều mưa', artist: 'Lo-fi, tiếng mưa', color: '#2f7f9e', license: OWN, duration: 120 },
@@ -13,13 +15,25 @@ export const songs = [
 	{ id: 'dem-thanh-vo-cung', title: 'Đêm thánh vô cùng', artist: 'Franz Xaver Gruber, 1818', color: '#3563b8', license: PD, duration: 156 },
 	{ id: 'bach-prelude-do-truong', title: 'Prelude Đô trưởng, BWV 846', artist: 'Johann Sebastian Bach, 1722', color: '#a85a2a', license: PD, duration: 132 },
 	{ id: 'beethoven-hoan-ca', title: 'Khải hoàn ca', artist: 'Ludwig van Beethoven, 1824', color: '#ef7d22', license: PD, duration: 119 },
+	...more.map(({ own, groups, ...s }) => ({ ...s, license: own ? OWN : PD })),
 ].map(s => ({ ...s, src: `./nhac/${s.id}.mp3`, cover: `./bia/${s.id}.svg` }))
 
 // Tuyển tập theo tâm trạng. `from`–`to`: khung giờ tuyển tập được giới thiệu ở đầu trang.
+// `songs` là các bài đứng đầu; bài trong songs-more.json tự vào tuyển tập theo `groups`.
+const mood = (key, name, note, songs, from, to) => ({
+	id: 'mood-' + key, name, note, from, to,
+	songs: [...songs, ...more.filter(s => s.groups.includes(key)).map(s => s.id)],
+})
+
 export const moods = [
-	{ id: 'mood-sang', name: 'Sáng nắng lên', note: 'Tiếng dây gảy trong trẻo cho một ngày mới', from: 5, to: 11, songs: ['gio-qua-dong', 'beethoven-hoan-ca', 'bach-prelude-do-truong'] },
-	{ id: 'mood-mua', name: 'Chiều bên cửa sổ', note: 'Lo-fi, piano và một tách trà còn nóng', from: 11, to: 18, songs: ['hien-nha-chieu-mua', 'ngon-den-khuya', 'bach-prelude-do-truong'] },
-	{ id: 'mood-pho', name: 'Phố đã lên đèn', note: 'Nhịp synth cho chuyến về muộn', from: 18, to: 22, songs: ['chuyen-xe-dem', 'hien-nha-chieu-mua', 'ngon-den-khuya'] },
-	{ id: 'mood-ngu', name: 'Trước khi ngủ', note: 'Hộp nhạc nhỏ, đèn vặn thấp', from: 22, to: 29, songs: ['ngu-ngoan', 'dem-thanh-vo-cung', 'ngon-den-khuya'] },
-	{ id: 'mood-codien', name: 'Cổ điển châu Âu', note: 'Bach, Beethoven và Gruber, phối lại từ đầu', songs: ['bach-prelude-do-truong', 'beethoven-hoan-ca', 'dem-thanh-vo-cung'] },
+	mood('sang', 'Sáng nắng lên', 'Tiếng dây gảy trong trẻo cho một ngày mới', ['gio-qua-dong', 'beethoven-hoan-ca', 'bach-prelude-do-truong'], 5, 11),
+	mood('mua', 'Chiều bên cửa sổ', 'Lo-fi, piano và một tách trà còn nóng', ['hien-nha-chieu-mua', 'ngon-den-khuya'], 11, 18),
+	mood('pho', 'Phố đã lên đèn', 'Nhịp synth cho chuyến về muộn', ['chuyen-xe-dem'], 18, 22),
+	mood('ngu', 'Trước khi ngủ', 'Hộp nhạc nhỏ, đèn vặn thấp', ['ngu-ngoan', 'dem-thanh-vo-cung'], 22, 29),
+	mood('cafe', 'Quán nhỏ góc phố', 'Bossa nhẹ, ghế mây và nắng ngoài hiên', []),
+	mood('hoc', 'Tập trung', 'Nhịp chậm, không lời, để đầu óc yên', []),
+	mood('dongque', 'Ngũ cung Á Đông', 'Dây gảy, đèn lồng và mặt nước', ['gio-qua-dong']),
+	mood('codien', 'Cổ điển châu Âu', 'Từ Bach tới Satie, phối lại từ đầu', ['bach-prelude-do-truong', 'beethoven-hoan-ca']),
+	mood('danca', 'Dân ca khắp nơi', 'Arirang, Sakura, Greensleeves và bạn bè', []),
+	mood('giangsinh', 'Giáng sinh', 'Chuông, tuyết và những giai điệu cũ', ['dem-thanh-vo-cung']),
 ]

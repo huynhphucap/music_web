@@ -1,5 +1,5 @@
-import { computed, reactive, ref } from 'vue'
-import { songs as builtIn } from '../songs.js'
+import { computed, reactive, ref, watch } from 'vue'
+import { moods, songs as builtIn } from '../songs.js'
 import { loadSongs, recall, remember, removeSong, saveSong } from '../db.js'
 
 const COLORS = ['#2f7f9e', '#e8354a', '#5d9a3c', '#d6408f', '#7a62c9', '#ef7d22']
@@ -7,11 +7,55 @@ const LICENSE = 'File của bạn, chỉ ở máy này'
 
 const own = ref([])
 const liked = reactive(new Set(recall('liked', [])))
+const recent = ref(recall('recent', [])) // id, mới nhất trước
+const playlists = ref(recall('playlists', [])) // { id, name, songs: [id] }
 const notice = ref(null) // { text, undo? }
 const files = new Map() // id -> Blob; để ngoài reactive vì IndexedDB không lưu được Proxy
 let timer
 
 const all = computed(() => [...own.value, ...builtIn])
+const byId = computed(() => new Map(all.value.map(s => [s.id, s])))
+const pick = ids => ids.map(id => byId.value.get(id)).filter(Boolean)
+
+watch(playlists, v => remember('playlists', v), { deep: true })
+
+// Mọi danh sách đều có cùng một dạng để dùng chung một màn hình
+function collection(id) {
+	if (id === 'songs') return { id, name: 'Tất cả bài hát', note: 'Mọi thứ trong góc nhạc này', songs: all.value }
+	if (id === 'liked') return { id, name: 'Bài hát yêu thích', note: 'Những bài bạn đã thả tim', songs: all.value.filter(s => liked.has(s.id)) }
+	if (id === 'own') return { id, name: 'Nhạc tôi thêm', note: 'Chỉ nằm trong trình duyệt trên máy này', songs: own.value }
+	const list = moods.find(m => m.id === id) ?? playlists.value.find(p => p.id === id)
+	return list && { ...list, note: list.note ?? 'Danh sách phát của bạn', editable: !list.note, songs: pick(list.songs) }
+}
+
+function heard(id) {
+	recent.value = [id, ...recent.value.filter(x => x !== id)].slice(0, 12)
+	remember('recent', recent.value)
+}
+
+function createPlaylist(name, songs = []) {
+	const id = 'pl-' + Date.now().toString(36)
+	playlists.value.push({ id, name: name || `Danh sách ${playlists.value.length + 1}`, songs })
+	return id
+}
+
+function toggleInPlaylist(id, songId) {
+	const p = playlists.value.find(x => x.id === id)
+	p.songs = p.songs.includes(songId) ? p.songs.filter(x => x !== songId) : [...p.songs, songId]
+}
+
+function renamePlaylist(id, name) {
+	playlists.value.find(x => x.id === id).name = name
+}
+
+function deletePlaylist(id) {
+	const at = playlists.value.findIndex(x => x.id === id)
+	const [gone] = playlists.value.splice(at, 1)
+	say(`Đã xoá danh sách “${gone.name}”.`, () => {
+		playlists.value.splice(at, 0, gone)
+		notice.value = null
+	})
+}
 
 function say(text, undo) {
 	clearTimeout(timer)
@@ -96,5 +140,9 @@ async function remove(song) {
 }
 
 export function useLibrary() {
-	return { all, own, liked, notice, files, load, add, edit, remove, toggleLike, say }
+	return {
+		all, recent, playlists, pick, collection, heard,
+		createPlaylist, toggleInPlaylist, renamePlaylist, deletePlaylist,
+		own, liked, notice, files, load, add, edit, remove, toggleLike, say,
+	}
 }

@@ -9,7 +9,9 @@ npm run build    # tạo thư mục dist/, chép lên máy chủ tĩnh nào cũn
 ```
 
 - `src/songs.js`: danh sách nhạc có sẵn. Thêm bài bằng cách chép MP3 vào `public/nhac/` và thêm một dòng.
-- `src/composables/`: `usePlayer` (phát nhạc), `useLibrary` (yêu thích, file người dùng thêm).
+  Bìa vuông để trong `public/bia/`; tuyển tập theo tâm trạng cũng khai báo ở file này.
+- `src/composables/`: `usePlayer` (phát nhạc, hàng chờ), `useLibrary` (yêu thích, danh sách phát, file người dùng thêm).
+- `src/style.css`: bảng màu. Màu nhấn tự suy ra từ `color` của bài đang phát.
 - `tools/tao_nhac.py`: mã sinh ra toàn bộ nhạc có sẵn (cần numpy, ffmpeg).
 
 ## Nguồn nhạc

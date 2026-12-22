@@ -1,147 +1,168 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from './components/AppIcon.vue'
+import HomeView from './components/HomeView.vue'
+import ListView from './components/ListView.vue'
+import NowPlaying from './components/NowPlaying.vue'
 import PlayerBar from './components/PlayerBar.vue'
-import SongRow from './components/SongRow.vue'
-import TurntableDeck from './components/TurntableDeck.vue'
+import SideLibrary from './components/SideLibrary.vue'
+import SongMenu from './components/SongMenu.vue'
 import { useLibrary } from './composables/useLibrary.js'
 import { usePlayer } from './composables/usePlayer.js'
 import { plain } from './format.js'
 
-const { all, liked, notice, load, add, edit, remove, toggleLike } = useLibrary()
-const { current, playing, time, duration, play, toggle, seek, forget } = usePlayer()
+const { all, notice, load, add, collection, createPlaylist } = useLibrary()
+const { current, time, duration, toggle, seek } = usePlayer()
 
-const tab = ref('all')
+const EMPTY = {
+	liked: 'Chưa có bài nào. Bấm trái tim ở một bài để cất vào đây.',
+	own: 'Chưa có bài nào. Bấm “Thêm nhạc” hoặc kéo file vào trang.',
+}
+const readHash = () => location.hash.slice(1) || 'home'
+const view = ref(readHash())
 const query = ref('')
 const dragging = ref(false)
+const sheet = ref(false)
 const picker = ref(null)
+const menu = ref(null)
+const scroller = ref(null)
 
-const tabs = computed(() => [
-	{ id: 'all', name: 'Tất cả', list: all.value },
-	{ id: 'liked', name: 'Yêu thích', list: all.value.filter(s => liked.has(s.id)) },
-	{ id: 'own', name: 'Tôi thêm', list: all.value.filter(s => s.own) },
-])
-const shown = computed(() => {
+const list = computed(() => {
 	const q = plain(query.value.trim())
-	return tabs.value.find(t => t.id === tab.value).list.filter(s => plain(`${s.title} ${s.artist}`).includes(q))
+	if (q) return { id: 'search', name: 'Kết quả tìm kiếm', note: `Cho “${query.value.trim()}”`, songs: all.value.filter(s => plain(`${s.title} ${s.artist}`).includes(q)) }
+	return collection(view.value)
 })
-const empty = computed(() => {
-	if (query.value.trim()) return `Không có bài nào khớp “${query.value.trim()}”.`
-	return tab.value === 'liked' ? 'Bấm trái tim ở một bài để cất bài đó vào đây.' : 'Chưa có bài nào. Bấm “Thêm nhạc” hoặc kéo file vào trang.'
-})
-const progress = computed(() => duration.value ? Math.min(1, time.value / duration.value) : 0)
+const screen = computed(() => list.value ? list.value.id : view.value === 'library' ? 'library' : 'home')
+const empty = computed(() => query.value.trim() ? 'Không có bài nào khớp. Thử gõ ít chữ hơn.' : EMPTY[view.value] ?? 'Danh sách còn trống. Bấm dấu ba chấm ở một bài để thêm vào đây.')
 
-const press = song => song.id === current.value.id ? toggle() : play(song, shown.value)
+watch(screen, async () => { await nextTick(); scroller.value.scrollTop = 0 })
 
-function drop(song) {
-	forget(song.id)
-	remove(song)
+function onHash() {
+	view.value = readHash()
+	query.value = ''
+	sheet.value = false
 }
 
-function pick(e) {
-	add([...e.target.files])
+const create = () => { location.hash = createPlaylist() }
+
+function pickFiles(e) {
+	const files = [...e.target.files]
 	e.target.value = ''
+	addFiles(files)
+}
+
+async function addFiles(files) {
+	if (!files.length) return
+	await add(files)
+	location.hash = 'own'
 }
 
 function onDrop(e) {
 	dragging.value = false
-	if (e.dataTransfer.files.length) add([...e.dataTransfer.files])
+	addFiles([...e.dataTransfer.files])
 }
 
 function onKey(e) {
-	if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, button, a')) return
+	if (e.key === 'Escape') sheet.value = false
+	if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, button, a, dialog')) return
 	if (e.key === ' ') { e.preventDefault(); toggle() }
 	if (e.key === 'ArrowRight') seek(Math.min(duration.value, time.value + 5))
 	if (e.key === 'ArrowLeft') seek(Math.max(0, time.value - 5))
 }
 
-const exportRows = e => e.detail.setRows('#list', all.value.map(s => ({
-	'Bài hát': s.title, 'Nghệ sĩ': s.artist, 'Nguồn': s.license, 'Yêu thích': liked.has(s.id) ? 'Có' : '',
-})))
-
 onMounted(() => {
 	load()
 	addEventListener('keydown', onKey)
-	addEventListener('claude:export', exportRows)
+	addEventListener('hashchange', onHash)
 })
 onBeforeUnmount(() => {
 	removeEventListener('keydown', onKey)
-	removeEventListener('claude:export', exportRows)
+	removeEventListener('hashchange', onHash)
 })
 </script>
 
 <template>
-	<div class="page" @dragover.prevent="dragging = true" @dragleave.self="dragging = false" @drop.prevent="onDrop">
-		<header class="band hero">
-			<div class="words">
-				<h1>Góc nhạc của&nbsp;tôi</h1>
-				<p>Những bài tôi thích, gom về một chỗ. Đặt kim xuống là nghe.</p>
-				<div class="cta">
-					<button type="button" class="solid big" @click="toggle"><AppIcon :name="playing ? 'pause' : 'play'" />{{ playing ? 'Tạm dừng' : 'Nghe ngay' }}</button>
-					<button type="button" class="ghost big" @click="picker.click()"><AppIcon name="plus" />Thêm nhạc</button>
-				</div>
-				<input id="files" ref="picker" type="file" accept="audio/*" multiple hidden @change="pick">
-			</div>
-			<TurntableDeck :song="current" :playing="playing" :progress="progress" @toggle="toggle" />
+	<div class="shell tone" :class="{ dragging }" :style="{ '--c': current.color }" @dragover.prevent="dragging = true" @dragleave.self="dragging = false" @drop.prevent="onDrop">
+		<header class="top">
+			<a class="brand" href="#home" aria-label="Góc nhạc của tôi, về trang chủ">
+				<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" /><path d="M11 26V15M17 29V11M23 25v-9M29 28V13" /></svg>
+				<span>Góc nhạc</span>
+			</a>
+			<label class="find"><AppIcon name="search" /><input id="search" v-model="query" type="search" placeholder="Tìm tên bài, nghệ sĩ" aria-label="Tìm bài hát"></label>
+			<button type="button" class="chip" aria-label="Thêm nhạc" @click="picker.click()"><AppIcon name="plus" /><span>Thêm nhạc</span></button>
+			<input id="files" ref="picker" type="file" accept="audio/*" multiple hidden @change="pickFiles">
 		</header>
 
-		<main class="band list" :class="{ dragging }">
-			<div class="tools">
-				<div class="tabs" role="group" aria-label="Lọc bài hát">
-					<button v-for="t in tabs" :key="t.id" type="button" :aria-pressed="tab === t.id" @click="tab = t.id">{{ t.name }} <small>{{ t.list.length }}</small></button>
-				</div>
-				<input id="search" v-model="query" type="search" placeholder="Tìm tên bài, nghệ sĩ" aria-label="Tìm bài hát">
-			</div>
-			<ul id="list">
-				<SongRow v-for="s in shown" :key="s.id" :song="s" :active="s.id === current.id" :playing="playing" :liked="liked.has(s.id)"
-					@play="press(s)" @like="toggleLike(s.id)" @remove="drop(s)" @edit="(t, a) => edit(s, t, a)" />
-			</ul>
-			<p v-if="!shown.length" class="empty">{{ empty }}</p>
+		<aside class="panel side"><SideLibrary :view="view" @create="create" /></aside>
+
+		<main ref="scroller" class="panel">
+			<Transition name="page" mode="out-in">
+				<ListView v-if="list" :key="list.id" :list="list" :empty="empty" @menu="menu.open($event)" />
+				<SideLibrary v-else-if="screen === 'library'" :view="view" @create="create" />
+				<HomeView v-else />
+			</Transition>
 		</main>
 
-		<footer class="band">
-			<h2>Nhạc ở đây từ đâu ra</h2>
-			<div class="cols">
-				<p><b>Sáng tác riêng.</b> Năm bài được viết và tổng hợp âm thanh bằng mã cho trang này, phát hành theo CC0: ai cũng được nghe, chép, dùng lại.</p>
-				<p><b>Giai điệu công cộng.</b> Bach, Beethoven và Gruber mất đã hơn 150 năm, tác phẩm hết hạn bảo hộ. Bản thu cũng được tạo mới, không lấy của ai.</p>
-				<p><b>File bạn thêm.</b> Chỉ nằm trong trình duyệt trên máy bạn, không tải lên mạng. Xoá dữ liệu trình duyệt thì bài cũng mất, nên hãy giữ file gốc.</p>
-			</div>
-		</footer>
+		<aside class="panel right" aria-label="Đang phát"><NowPlaying @menu="menu.open($event)" /></aside>
 
-		<div class="toast" role="status" aria-live="polite">
-			<p v-if="notice">{{ notice.text }} <button v-if="notice.undo" type="button" @click="notice.undo()">Hoàn tác</button></p>
+		<div class="panel foot">
+			<PlayerBar @open="sheet = true" />
+			<nav class="tabs" aria-label="Điều hướng">
+				<a href="#home" :aria-current="screen === 'home' ? 'page' : undefined"><AppIcon name="home" />Trang chủ</a>
+				<a href="#library" :aria-current="screen === 'library' ? 'page' : undefined"><AppIcon name="library" />Thư viện</a>
+				<a href="#liked" :aria-current="screen === 'liked' ? 'page' : undefined"><AppIcon name="heart" />Yêu thích</a>
+			</nav>
 		</div>
-		<PlayerBar />
+
+		<Transition name="sheet"><div v-if="sheet" class="sheet" role="dialog" aria-label="Đang phát"><NowPlaying sheet @close="sheet = false" @menu="menu.open($event)" /></div></Transition>
+		<SongMenu ref="menu" />
+		<div class="toast" role="status" aria-live="polite">
+			<Transition name="page"><p v-if="notice">{{ notice.text }} <button v-if="notice.undo" type="button" @click="notice.undo()">Hoàn tác</button></p></Transition>
+		</div>
 	</div>
 </template>
 
 <style scoped>
-.hero { padding-block: clamp(20px, 2.5vw, 32px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 64px); align-items: center; background: var(--sun); color: var(--on-sun); }
-h1 { margin: 0; font: 800 clamp(38px, 5vw, 52px)/1.12 Phudu, 'Be Vietnam Pro', sans-serif; text-wrap: balance; }
-.words p { font-size: 17px; max-width: 34ch; margin: 14px 0 24px; }
-.cta { display: flex; flex-wrap: wrap; gap: 10px; }
-.list { flex: 1; background: var(--bg); }
-.dragging { outline: 4px dashed var(--hot); outline-offset: -12px; }
-.tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.tabs button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: none; color: inherit; font: 500 16px 'Be Vietnam Pro', sans-serif; cursor: pointer; }
-.tabs button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
-small { font-size: 14px; opacity: .75; }
-#search { flex: 0 1 280px; }
-ul { list-style: none; margin: 0; padding: 0; }
-.empty { padding: 40px 0; margin: 0; font-size: 17px; }
-footer { background: var(--plum); color: #fbeedd; }
-h2 { margin: 0 0 18px; font: 800 32px/1.15 Phudu, 'Be Vietnam Pro', sans-serif; }
-.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
-.cols p { margin: 0; }
-.cols b { display: block; font: 600 20px/1.5 Phudu, 'Be Vietnam Pro', sans-serif; color: #f6b21b; }
-.toast { position: sticky; bottom: 124px; z-index: 3; height: 0; display: flex; justify-content: center; align-items: end; padding: 0 16px; }
-.toast p { margin: 0; padding: 12px 18px; border-radius: 12px; background: #fff; color: #2a1230; box-shadow: 0 6px 24px #0005; }
-.toast button { min-height: 32px; border: 0; background: none; color: #c21e35; font: 600 16px 'Be Vietnam Pro', sans-serif; cursor: pointer; }
-@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
-@media (max-width: 620px) {
-	.hero { grid-template-columns: minmax(0, 1fr); }
-	#search { flex: 1 1 100%; }
-	.tabs button { padding: 0 13px; }
+.shell { height: 100%; display: grid; grid-template: "top top top" auto "side main right" minmax(0, 1fr) "foot foot foot" auto / 270px minmax(0, 1fr) 310px; gap: 8px; padding: 8px; }
+.dragging { outline: 3px dashed var(--tint); outline-offset: -6px; }
+.panel { border-radius: 14px; background: var(--panel); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #ffffff30 transparent; }
+.top { grid-area: top; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px) minmax(0, 1fr); align-items: center; gap: 14px; padding: 2px 8px; }
+.top .chip { justify-self: end; }
+.brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font: italic 700 23px/1.2 'Playfair Display', Georgia, serif; }
+.brand svg { flex: none; width: 38px; }
+.brand circle { fill: var(--tint); transition: fill .6s; }
+.brand path { stroke: var(--night); stroke-width: 3; stroke-linecap: round; }
+.find { position: relative; color: var(--soft); }
+.find svg { position: absolute; left: 14px; top: 11px; }
+.find input { width: 100%; padding-left: 46px; border-color: transparent; background: var(--raise); }
+.side { grid-area: side; }
+main { grid-area: main; position: relative; container-type: inline-size; --gut: clamp(16px, 2.2vw, 30px); }
+.right { grid-area: right; }
+.foot { grid-area: foot; overflow: hidden; }
+.tabs { display: none; }
+.sheet { position: fixed; inset: 0; z-index: 5; overflow: hidden auto; background: var(--night); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.sheet-enter-active, .sheet-leave-active { transition: transform .38s cubic-bezier(.2, .7, .2, 1); }
+.sheet-enter-from, .sheet-leave-to { transform: translateY(100%); }
+.page-enter-active, .page-leave-active { transition: opacity .16s, transform .16s; }
+.page-enter-from { opacity: 0; transform: translateY(8px); }
+.page-leave-to { opacity: 0; }
+.toast { position: fixed; z-index: 6; left: 16px; right: 16px; bottom: 112px; display: grid; justify-items: center; pointer-events: none; }
+.toast p { margin: 0; padding: 12px 18px; border-radius: 12px; background: #f6f1f3; color: var(--night); box-shadow: 0 8px 30px #0008; pointer-events: auto; }
+.toast button { min-height: 32px; border: 0; background: none; color: #a3182f; font: 600 16px 'Be Vietnam Pro', sans-serif; cursor: pointer; }
+@media (max-width: 1179px) {
+	.shell { grid-template: "top top" auto "side main" minmax(0, 1fr) "foot foot" auto / 230px minmax(0, 1fr); }
+	.right { display: none; }
 }
+@media (max-width: 860px) {
+	.shell { grid-template: "top" auto "main" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); gap: 6px; padding: 6px 0 0; }
+	.side { display: none; }
+	.top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 2px 12px; }
+	.panel { border-radius: 0; }
+	.foot { padding-bottom: env(safe-area-inset-bottom, 0px); }
+	.tabs { display: grid; grid-template-columns: repeat(3, 1fr); }
+	.tabs a { display: grid; justify-items: center; padding: 6px 0 8px; color: var(--soft); font-size: 13px; text-decoration: none; }
+	.tabs a[aria-current] { color: var(--tint); }
+	.toast { bottom: 150px; }
+}
+@media (max-width: 560px) { .brand span, .top .chip span { display: none; } .top .chip { width: 44px; padding: 0; justify-content: center; } }
 </style>

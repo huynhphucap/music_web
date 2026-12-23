@@ -1,20 +1,23 @@
 <script setup>
 import AppIcon from './AppIcon.vue'
 import CoverArt from './CoverArt.vue'
+import MoodScene from './MoodScene.vue'
 import SeekBar from './SeekBar.vue'
+import SoundWave from './SoundWave.vue'
 import TransportKeys from './TransportKeys.vue'
+import { sceneOf } from '../songs.js'
 import { useLibrary } from '../composables/useLibrary.js'
 import { usePlayer } from '../composables/usePlayer.js'
 
 defineProps({ sheet: Boolean })
 defineEmits(['close', 'menu'])
-const { liked, toggleLike } = useLibrary()
+const { notes, liked, toggleLike } = useLibrary()
 const { video, current, playing, direction, upcoming, play } = usePlayer()
 </script>
 
 <template>
 	<div class="now" :style="{ '--dir': direction }">
-		<Transition name="wash"><div :key="current.id" class="wash tone" :style="{ '--c': current.color }" /></Transition>
+		<Transition name="wash"><div :key="current.id" class="wash tone" :style="{ '--c': current.color }"><MoodScene :kind="sceneOf(current.id)" /></div></Transition>
 		<header>
 			<button v-if="sheet" type="button" class="icon" aria-label="Thu nhỏ" @click="$emit('close')"><AppIcon name="down" /></button>
 			<h2>Đang phát</h2>
@@ -34,6 +37,8 @@ const { video, current, playing, direction, upcoming, play } = usePlayer()
 			</div>
 			<button type="button" class="icon heart" :class="{ on: liked.has(current.id) }" :aria-pressed="liked.has(current.id)" :aria-label="`Yêu thích ${current.title}`" @click="toggleLike(current.id)"><AppIcon name="heart" /></button>
 		</div>
+		<p v-if="notes[current.id]" class="note">{{ notes[current.id] }}</p>
+		<SoundWave />
 		<template v-if="sheet"><SeekBar id="seek-sheet" /><TransportKeys class="big" /></template>
 		<section v-if="upcoming.length">
 			<h3>Tiếp theo</h3>
@@ -47,6 +52,8 @@ const { video, current, playing, direction, upcoming, play } = usePlayer()
 <style scoped>
 .now { position: relative; isolation: isolate; min-height: 100%; padding: 12px 18px 20px; overflow: hidden; }
 .wash { position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--deep), transparent 460px); }
+.wash :deep(.scene) { height: 460px; mask-image: linear-gradient(#000 40%, transparent); }
+.note { margin-top: 6px; padding-left: 12px; border-left: 3px solid var(--tint); font-size: 15px; overflow-wrap: anywhere; }
 .wash-enter-active, .wash-leave-active { transition: opacity .9s; }
 .wash-enter-from, .wash-leave-to { opacity: 0; }
 header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }

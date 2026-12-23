@@ -9,6 +9,8 @@ const own = ref([])
 const liked = reactive(new Set(recall('liked', [])))
 const recent = ref(recall('recent', [])) // id, mới nhất trước
 const playlists = ref(recall('playlists', [])) // { id, name, songs: [id] }
+const owner = ref(recall('owner', '')) // tên hiện trong lời chào, chỉ lưu ở máy này
+const notes = reactive(recall('notes', {})) // id -> vì sao thích bài đó
 const notice = ref(null) // { text, undo? }
 const files = new Map() // id -> Blob; để ngoài reactive vì IndexedDB không lưu được Proxy
 let timer
@@ -17,6 +19,8 @@ const all = computed(() => [...own.value, ...builtIn])
 const byId = computed(() => new Map(all.value.map(s => [s.id, s])))
 const pick = ids => ids.map(id => byId.value.get(id)).filter(Boolean)
 
+watch(owner, v => remember('owner', v))
+watch(notes, v => remember('notes', v))
 watch(playlists, v => remember('playlists', v), { deep: true })
 
 // Mọi danh sách đều có cùng một dạng để dùng chung một màn hình
@@ -61,6 +65,11 @@ function say(text, undo) {
 	clearTimeout(timer)
 	notice.value = { text, undo }
 	timer = setTimeout(() => { notice.value = null }, 7000)
+}
+
+function writeNote(id, text) {
+	if (text) notes[id] = text
+	else delete notes[id]
 }
 
 function toggleLike(id) {
@@ -141,6 +150,7 @@ async function remove(song) {
 
 export function useLibrary() {
 	return {
+		owner, notes, writeNote,
 		all, recent, playlists, pick, collection, heard,
 		createPlaylist, toggleInPlaylist, renamePlaylist, deletePlaylist,
 		own, liked, notice, files, load, add, edit, remove, toggleLike, say,

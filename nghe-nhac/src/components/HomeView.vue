@@ -1,26 +1,52 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
+import CoverArt from './CoverArt.vue'
 import CoverFan from './CoverFan.vue'
+import MoodScene from './MoodScene.vue'
 import SongCard from './SongCard.vue'
 import { moods } from '../songs.js'
 import { useLibrary } from '../composables/useLibrary.js'
+import { useMotion } from '../composables/useMotion.js'
 import { usePlayer } from '../composables/usePlayer.js'
 
-const { all, recent, pick, collection } = useLibrary()
+defineEmits(['menu'])
+const { motion } = useMotion()
+const { owner, notes, liked, all, recent, pick, collection } = useLibrary()
 const { current, playing, play, toggle } = usePlayer()
 
-const now = new Date().getHours()
+const date = new Date()
+const now = date.getHours()
 const hour = now < 5 ? now + 24 : now
 const hello = hour < 11 ? 'Chào buổi sáng' : hour < 18 ? 'Chào buổi chiều' : hour < 22 ? 'Chào buổi tối' : 'Khuya rồi'
-const pickOfNow = collection(moods.find(m => hour >= m.from && hour < m.to).id)
+const noel = date.getMonth() === 11 && date.getDate() >= 20 && date.getDate() <= 26
+const pickOfNow = collection(noel ? 'mood-giangsinh' : moods.find(m => hour >= m.from && hour < m.to).id)
 const collections = moods.map(m => collection(m.id))
 const lately = ref(recent.value) // chốt lúc mở trang để kệ không nhảy khi đang bấm
 
 // Mỗi ngày một thứ tự khác, trong ngày thì giữ nguyên
-const day = new Date().toDateString()
+const day = date.toDateString()
 const rank = id => [...day + id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0
 const today = computed(() => all.value.filter(s => !s.yt).sort((a, b) => rank(a.id) - rank(b.id)).slice(0, 14))
+
+// Bài hát của ngày: ưu tiên bài đã thả tim, chốt lúc mở trang
+const own = all.value.filter(s => liked.has(s.id))
+const songOfDay = (own.length > 2 ? own : all.value.filter(s => !s.yt)).reduce((a, b) => rank('d' + b.id) < rank('d' + a.id) ? b : a)
+
+const naming = ref(false)
+const name = ref('')
+const field = ref(null)
+async function startNaming() {
+	name.value = owner.value
+	naming.value = true
+	await nextTick()
+	field.value.focus()
+}
+function saveName() {
+	owner.value = name.value.trim()
+	naming.value = false
+}
+
 const hot = ['mood-hit', 'mood-remix'].map(id => collection(id))
 const more = ['mood-mua', 'mood-cafe', 'mood-danca'].map(id => collection(id))
 
@@ -42,8 +68,13 @@ const slide = (e, by) => {
 <template>
 	<div>
 		<section class="hero tone" :style="{ '--c': pickOfNow.songs[0].color }">
+			<MoodScene :kind="pickOfNow.scene" />
 			<div>
-				<p>{{ hello }}</p>
+				<form v-if="naming" @submit.prevent="saveName" @keydown.esc="naming = false">
+					<input id="owner" ref="field" v-model="name" aria-label="Tên của bạn" placeholder="Tên của bạn" maxlength="30">
+					<button class="solid">Lưu</button>
+				</form>
+				<p v-else>{{ hello }}{{ owner ? `, ${owner}` : '' }} <button type="button" class="rename" @click="startNaming">{{ owner ? 'Đổi tên' : 'Thêm tên bạn' }}</button></p>
 				<h1>{{ pickOfNow.name }}</h1>
 				<p>{{ pickOfNow.note }}</p>
 				<div class="cta">
@@ -52,6 +83,20 @@ const slide = (e, by) => {
 				</div>
 			</div>
 			<CoverFan :songs="pickOfNow.songs" />
+		</section>
+
+		<section class="day tone" :style="{ '--c': songOfDay.color }">
+			<CoverArt :cover="songOfDay.cover" :name="songOfDay.title" :color="songOfDay.color" />
+			<div>
+				<h2>Bài hát của ngày</h2>
+				<b>{{ songOfDay.title }}</b>
+				<p>{{ songOfDay.artist }}</p>
+				<blockquote v-if="notes[songOfDay.id]">{{ notes[songOfDay.id] }}</blockquote>
+				<div class="cta">
+					<button type="button" class="solid" @click="press(songOfDay, [songOfDay, ...today.filter(s => s.id !== songOfDay.id)])"><AppIcon :name="songOfDay.id === current.id && playing ? 'pause' : 'play'" />{{ songOfDay.id === current.id && playing ? 'Tạm dừng' : 'Nghe bài này' }}</button>
+					<button type="button" class="ghost" @click="$emit('menu', songOfDay)">{{ notes[songOfDay.id] ? 'Sửa ghi chú' : 'Viết ghi chú' }}</button>
+				</div>
+			</div>
 		</section>
 
 		<section v-for="shelf in shelves" :key="shelf.id" class="shelf">
@@ -78,6 +123,7 @@ const slide = (e, by) => {
 		</section>
 
 		<footer>
+			<button type="button" class="chip" :aria-pressed="motion" @click="motion = !motion"><AppIcon :name="motion ? 'pause' : 'play'" />{{ motion ? 'Tắt hiệu ứng chuyển động' : 'Bật hiệu ứng chuyển động' }}</button>
 			<h2>Nguồn nhạc</h2>
 			<p>Các bài sáng tác riêng do máy tính soạn và tổng hợp âm thanh, phát hành theo CC0. Nhạc cổ điển, dân ca và Giáng sinh là giai điệu đã thuộc phạm vi công cộng, bản thu được tạo mới. File bạn thêm chỉ nằm trong trình duyệt này, không tải lên mạng, nên hãy giữ file gốc.</p>
 			<p>Nhạc trẻ và remix thuộc về nghệ sĩ và hãng đĩa. Trang này không lưu bản nhạc nào của họ, chỉ mở video bằng trình phát của YouTube, nên có thể có quảng cáo và cần có mạng. Trang chỉ kết nối tới YouTube khi bạn bấm nghe một bài như vậy.</p>
@@ -86,7 +132,18 @@ const slide = (e, by) => {
 </template>
 
 <style scoped>
-.hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: 24px; padding: 28px var(--gut); background: linear-gradient(115deg, var(--mid), var(--deep)); color: #fff; }
+.hero { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: 24px; padding: 28px var(--gut); background: linear-gradient(115deg, var(--mid), var(--deep)); color: #fff; }
+.hero > :not(.scene) { position: relative; }
+.rename { min-height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
+form { display: flex; gap: 8px; max-width: 340px; }
+form input { flex: 1; }
+.day { display: grid; grid-template-columns: clamp(110px, 24cqw, 190px) minmax(0, 1fr); align-items: center; gap: 24px; margin: 28px var(--gut) 0; padding: 18px; border-radius: 14px; background: linear-gradient(115deg, var(--mid), var(--deep)); color: #fff; }
+.day h2 { font: 500 15px/1.5 'Be Vietnam Pro', sans-serif; }
+.day b { font: italic 700 clamp(24px, 3.6cqw, 34px)/1.2 'Playfair Display', Georgia, serif; }
+.day p { margin: 2px 0 0; }
+blockquote { margin: 12px 0 0; padding-left: 14px; border-left: 3px solid #fff; overflow-wrap: anywhere; }
+.day .cta { margin-top: 16px; }
+footer h2 { margin-top: 22px; }
 h1 { margin: 4px 0 8px; font: italic 700 clamp(36px, 5.6cqw, 52px)/1.12 'Playfair Display', Georgia, serif; text-wrap: balance; }
 .hero p { margin: 0; font-size: 17px; }
 .hero .fan { max-width: 400px; justify-self: center; }
@@ -111,5 +168,7 @@ footer p { max-width: 68ch; margin: 8px 0 0; color: var(--soft); }
 	.hero { grid-template-columns: minmax(0, 1fr); padding-block: 20px; gap: 12px; }
 	.hero .fan { order: -1; max-width: 290px; }
 	.shelf .icon { display: none; }
+	.day { grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: start; }
+	.day .cta { margin-left: -98px; }
 }
 </style>

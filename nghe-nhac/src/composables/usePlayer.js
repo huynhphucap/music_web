@@ -1,6 +1,7 @@
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { recall, remember } from '../db.js'
 import { useLibrary } from './useLibrary.js'
+import { youtube } from '../youtube.js'
 
 const { all, files, say, heard, pick } = useLibrary()
 const FADE = 280 // ms, tiếng nhỏ dần rồi lớn dần khi đổi bài
@@ -20,6 +21,11 @@ const current = computed(() => all.value.find(s => s.id === currentId.value) ?? 
 
 const base = ref([]) // thứ tự gốc của danh sách đang nghe
 const queue = ref([]) // thứ tự thật sự phát (đã trộn nếu bật ngẫu nhiên)
+const video = shallowRef(null) // bài YouTube đang mở khung video, null khi nghe file nhạc
+const videoBox = shallowRef(null)
+const trouble = ref('') // lời nhắn dưới khung video
+let auto = false // bài này tự chuyển tới chứ không phải người dùng chọn
+let misses = 0
 let loadedId = null
 let blobUrl = null
 let turn = 0 // mỗi lần đổi bài tăng 1; lượt cũ còn dở thì tự bỏ
@@ -77,6 +83,7 @@ function prepare(song) {
 
 async function play(song = current.value, list) {
 	const mine = ++turn
+	auto = false
 	const change = loadedId !== song.id
 	const from = order.value.findIndex(s => s.id === currentId.value)
 	currentId.value = song.id
@@ -87,6 +94,8 @@ async function play(song = current.value, list) {
 		await fade(0, FADE)
 		if (mine !== turn) return
 	}
+	if (song.yt) return playVideo(song, change, mine)
+	closeVideo()
 	prepare(song)
 	try {
 		if (change) audio.volume = 0
@@ -102,8 +111,76 @@ async function play(song = current.value, list) {
 	}
 }
 
+async function playVideo(song, change, mine) {
+	audio.pause()
+	video.value = song
+	if (change) {
+		loadedId = song.id
+		time.value = duration.value = 0
+		trouble.value = ''
+		waiting.value = true
+	}
+	try {
+		await nextTick()
+		await youtube.create(videoBox.value, videoEvents)
+	} catch {
+		if (mine === turn) videoFailed('Không kết nối được tới YouTube. Hãy kiểm tra mạng hoặc tiện ích chặn quảng cáo.')
+		return
+	}
+	if (mine !== turn) return
+	youtube.volume(volume.value)
+	// Lần trước lỗi thì khung chưa có đúng video, phải nạp lại
+	if (change || trouble.value || youtube.id() !== song.yt) youtube.load(song.yt)
+	else youtube.play()
+	trouble.value = ''
+	if (change) heard(song.id)
+}
+
+function closeVideo() {
+	if (!video.value) return
+	youtube.stop()
+	video.value = null
+	trouble.value = ''
+	playing.value = waiting.value = false
+}
+
+function videoFailed(text) {
+	playing.value = waiting.value = false
+	// Đang nghe nối tiếp thì bỏ qua bài lỗi, nhưng không nhảy mãi khi mất mạng
+	if (auto && ++misses < 4) {
+		say(`Đã bỏ qua “${video.value.title}” vì không phát được ở đây.`)
+		step(1)
+		auto = true
+	} else trouble.value = text
+}
+
+const videoEvents = {
+	state(s) { // -1 chưa bắt đầu, 0 hết, 1 đang phát, 2 dừng, 3 đang tải, 5 sẵn sàng
+		if (!video.value) return
+		if (s === 1) { misses = 0; trouble.value = ''; duration.value = youtube.duration() }
+		if (s === 1 || s === 3) playing.value = true
+		if (s === 0 || s === 2) playing.value = false
+		waiting.value = s === 3
+		if (s === 0) ended()
+	},
+	error(code) {
+		if (!video.value) return
+		videoFailed(code === 100 ? 'Video này đã bị gỡ hoặc để riêng tư.' : 'Video này không cho phát ngoài YouTube. Bấm “Mở trên YouTube” để nghe.')
+	},
+	blocked() {
+		playing.value = waiting.value = false
+		trouble.value = 'Trình duyệt chặn tự phát. Hãy bấm nút phát ngay trên video.'
+	},
+}
+
+setInterval(() => { if (video.value && playing.value) time.value = youtube.time() }, 400)
+
 function pause() {
 	turn++
+	if (video.value) {
+		playing.value = waiting.value = false
+		return youtube.pause()
+	}
 	clearTimeout(fading)
 	audio.pause()
 	audio.volume = volume.value
@@ -115,14 +192,18 @@ function step(by) {
 	direction.value = by
 	const n = order.value.length
 	const song = order.value[(Math.max(0, place.value) + by + n) % n]
-	if (song.id === loadedId) audio.currentTime = 0
+	if (song.id === loadedId) song.yt ? youtube.seek(0) : audio.currentTime = 0
 	play(song)
 }
 
 const next = () => step(1)
-const prev = () => audio.currentTime > 3 && loadedId === current.value.id ? seek(0) : step(-1)
+const prev = () => time.value > 3 && loadedId === current.value.id ? seek(0) : step(-1)
 
 function seek(sec) {
+	if (current.value.yt) {
+		if (video.value && duration.value) { time.value = sec; youtube.seek(sec) }
+		return
+	}
 	prepare(current.value)
 	time.value = sec
 	if (audio.readyState) audio.currentTime = sec
@@ -152,18 +233,20 @@ function forget(id) {
 	time.value = 0
 }
 
-audio.addEventListener('play', () => { playing.value = true })
-audio.addEventListener('pause', () => { playing.value = false })
-audio.addEventListener('waiting', () => { waiting.value = true })
-audio.addEventListener('playing', () => { waiting.value = false })
-audio.addEventListener('timeupdate', () => { if (loadedId === current.value.id) time.value = audio.currentTime })
-audio.addEventListener('durationchange', () => { if (Number.isFinite(audio.duration)) duration.value = audio.duration })
-audio.addEventListener('ended', () => {
-	if (repeat.value === 'one') { audio.currentTime = 0; play() }
-	else if (repeat.value === 'all' || place.value < order.value.length - 1) next()
-})
+audio.addEventListener('play', () => { if (!video.value) playing.value = true })
+audio.addEventListener('pause', () => { if (!video.value) playing.value = false })
+audio.addEventListener('waiting', () => { if (!video.value) waiting.value = true })
+audio.addEventListener('playing', () => { if (!video.value) waiting.value = false })
+audio.addEventListener('timeupdate', () => { if (!video.value && loadedId === current.value.id) time.value = audio.currentTime })
+audio.addEventListener('durationchange', () => { if (!video.value && Number.isFinite(audio.duration)) duration.value = audio.duration })
+audio.addEventListener('ended', ended)
 
-watch(volume, v => { clearTimeout(fading); audio.volume = v; remember('volume', v) }, { immediate: true })
+function ended() {
+	if (repeat.value === 'one') { video.value ? youtube.seek(0) : audio.currentTime = 0; play() }
+	else if (repeat.value === 'all' || place.value < order.value.length - 1) { next(); auto = true }
+}
+
+watch(volume, v => { clearTimeout(fading); audio.volume = v; youtube.volume(v); remember('volume', v) }, { immediate: true })
 watch(shuffle, v => remember('shuffle', v))
 watch(repeat, v => remember('repeat', v))
 watch(currentId, v => remember('current', v))
@@ -188,5 +271,5 @@ if ('mediaSession' in navigator) {
 }
 
 export function usePlayer() {
-	return { current, playing, waiting, time, duration, volume, shuffle, repeat, direction, upcoming, play, toggle, next, prev, seek, toggleShuffle, cycleRepeat, forget }
+	return { video, videoBox, trouble, current, playing, waiting, time, duration, volume, shuffle, repeat, direction, upcoming, play, toggle, next, prev, seek, toggleShuffle, cycleRepeat, forget }
 }

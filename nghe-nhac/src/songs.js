@@ -2,6 +2,7 @@
 // Thêm bài: chép mp3 vào public/nhac, bìa vuông vào public/bia, rồi thêm một dòng ở đây.
 // `color` là màu chủ đạo của bìa: cả giao diện đổi tông theo màu này khi bài được phát.
 import more from './songs-more.json' // 100 bài, sinh ra từ tools/tao_them.py
+import hits from './songs-youtube.json' // chỉ có mã video; nhạc phát thẳng từ YouTube, không chép về
 
 const OWN = 'Sáng tác riêng, CC0'
 const PD = 'Phạm vi công cộng'
@@ -16,16 +17,19 @@ export const songs = [
 	{ id: 'bach-prelude-do-truong', title: 'Prelude Đô trưởng, BWV 846', artist: 'Johann Sebastian Bach, 1722', color: '#a85a2a', license: PD, duration: 132 },
 	{ id: 'beethoven-hoan-ca', title: 'Khải hoàn ca', artist: 'Ludwig van Beethoven, 1824', color: '#ef7d22', license: PD, duration: 119 },
 	...more.map(({ own, groups, ...s }) => ({ ...s, license: own ? OWN : PD })),
-].map(s => ({ ...s, src: `./nhac/${s.id}.mp3`, cover: `./bia/${s.id}.svg` }))
+	...hits.map(({ groups, ...s }) => ({ ...s, license: 'Phát từ YouTube' })),
+].map(s => ({ ...s, src: s.yt ? null : `./nhac/${s.id}.mp3`, cover: `./bia/${s.id}.svg` }))
 
 // Tuyển tập theo tâm trạng. `from`–`to`: khung giờ tuyển tập được giới thiệu ở đầu trang.
 // `songs` là các bài đứng đầu; bài trong songs-more.json tự vào tuyển tập theo `groups`.
 const mood = (key, name, note, songs, from, to) => ({
 	id: 'mood-' + key, name, note, from, to,
-	songs: [...songs, ...more.filter(s => s.groups.includes(key)).map(s => s.id)],
+	songs: [...songs, ...[...more, ...hits].filter(s => s.groups.includes(key)).map(s => s.id)],
 })
 
 export const moods = [
+	mood('hit', 'Nhạc trẻ đang hot', 'V-pop nổi bật, phát từ kênh YouTube của nghệ sĩ', []),
+	mood('remix', 'Remix và nhạc TikTok', 'Những bản quậy, bài gây bão TikTok, phát từ YouTube', []),
 	mood('sang', 'Sáng nắng lên', 'Tiếng dây gảy trong trẻo cho một ngày mới', ['gio-qua-dong', 'beethoven-hoan-ca', 'bach-prelude-do-truong'], 5, 11),
 	mood('mua', 'Chiều bên cửa sổ', 'Lo-fi, piano và một tách trà còn nóng', ['hien-nha-chieu-mua', 'ngon-den-khuya'], 11, 18),
 	mood('pho', 'Phố đã lên đèn', 'Nhịp synth cho chuyến về muộn', ['chuyen-xe-dem'], 18, 22),

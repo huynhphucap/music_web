@@ -9,7 +9,7 @@ import { usePlayer } from '../composables/usePlayer.js'
 defineProps({ sheet: Boolean })
 defineEmits(['close', 'menu'])
 const { liked, toggleLike } = useLibrary()
-const { current, playing, direction, upcoming, play } = usePlayer()
+const { video, current, playing, direction, upcoming, play } = usePlayer()
 </script>
 
 <template>
@@ -20,7 +20,7 @@ const { current, playing, direction, upcoming, play } = usePlayer()
 			<h2>Đang phát</h2>
 			<button type="button" class="icon" :aria-label="`Tuỳ chọn cho ${current.title}`" @click="$emit('menu', current)"><AppIcon name="more" /></button>
 		</header>
-		<div class="stage">
+		<div v-if="!video" class="stage">
 			<Transition name="swap">
 				<div :key="current.id" class="sleeve" :class="{ out: playing }">
 					<div class="disc"><svg viewBox="0 0 200 200" :class="{ spin: playing }" aria-hidden="true"><circle cx="100" cy="100" r="100" fill="#0d0a10" /><g fill="none" stroke="#3a3340"><circle cx="100" cy="100" r="88" /><circle cx="100" cy="100" r="76" /><circle cx="100" cy="100" r="64" /><circle cx="100" cy="100" r="52" /></g><path d="M100 100 66 6a100 100 0 0 1 34-6zM100 100l34 94a100 100 0 0 1-34 6z" fill="#fff" opacity=".1" /><circle cx="100" cy="100" r="36" :fill="current.color" /><circle cx="100" cy="100" r="5" fill="#f6f1f3" /></svg></div>

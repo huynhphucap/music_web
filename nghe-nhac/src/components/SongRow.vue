@@ -17,7 +17,7 @@ const emit = defineEmits(['play', 'like', 'menu'])
 			</span>
 			<span class="names"><b>{{ song.title }}</b><span>{{ song.artist }}</span></span>
 			<span class="license">{{ song.license }}</span>
-			<span class="time">{{ clock(song.duration ?? NaN) }}</span>
+			<span class="time">{{ song.yt ? '' : clock(song.duration ?? NaN) }}</span>
 		</button>
 		<button type="button" class="icon heart" :class="{ on: liked }" :aria-pressed="liked" :aria-label="`Yêu thích ${song.title}`" @click="emit('like')"><AppIcon name="heart" /></button>
 		<button type="button" class="icon" :aria-label="`Tuỳ chọn cho ${song.title}`" @click="emit('menu')"><AppIcon name="more" /></button>

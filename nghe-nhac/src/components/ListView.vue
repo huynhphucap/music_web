@@ -13,6 +13,7 @@ const { current, playing, play, toggle } = usePlayer()
 
 const first = computed(() => props.list.songs[0])
 const minutes = computed(() => Math.round(props.list.songs.reduce((n, s) => n + (s.duration ?? 0), 0) / 60))
+const length = computed(() => props.list.songs.some(s => s.yt) ? '' : `, khoảng ${minutes.value} phút`)
 const here = computed(() => playing.value && props.list.songs.some(s => s.id === current.value.id))
 const naming = ref(false)
 const name = ref('')
@@ -51,7 +52,7 @@ function drop() {
 				</form>
 				<h1 v-else>{{ list.name }}</h1>
 				<p>{{ list.note }}</p>
-				<p v-if="first">{{ list.songs.length }} bài, khoảng {{ minutes }} phút</p>
+				<p v-if="first">{{ list.songs.length }} bài{{ length }}</p>
 				<div class="cta">
 					<button v-if="first" type="button" class="solid" @click="here ? toggle() : play(first, list.songs)"><AppIcon :name="here ? 'pause' : 'play'" />{{ here ? 'Tạm dừng' : 'Phát tất cả' }}</button>
 					<template v-if="list.editable">

@@ -278,6 +278,9 @@ if ('mediaSession' in navigator) {
 	}
 }
 
+// Giây hiện tại, mịn hơn `time`; dùng cho sóng nhạc
+const position = () => video.value ? youtube.time() : audio.currentTime
+
 export function usePlayer() {
-	return { dismissVideo, video, videoBox, trouble, current, playing, waiting, time, duration, volume, shuffle, repeat, direction, upcoming, play, toggle, next, prev, seek, toggleShuffle, cycleRepeat, forget }
+	return { position, dismissVideo, video, videoBox, trouble, current, playing, waiting, time, duration, volume, shuffle, repeat, direction, upcoming, play, toggle, next, prev, seek, toggleShuffle, cycleRepeat, forget }
 }

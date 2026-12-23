@@ -2,6 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import CoverArt from './CoverArt.vue'
+import MoodScene from './MoodScene.vue'
 import SongRow from './SongRow.vue'
 import { useLibrary } from '../composables/useLibrary.js'
 import { usePlayer } from '../composables/usePlayer.js'
@@ -44,6 +45,7 @@ function drop() {
 <template>
 	<div>
 		<header class="tone" :style="{ '--c': first?.color ?? '#7a62c9' }">
+			<MoodScene v-if="list.scene" :kind="list.scene" />
 			<CoverArt :key="first?.id" :cover="first?.cover" :name="list.name" :color="first?.color ?? '#7a62c9'" eager />
 			<div>
 				<form v-if="naming" @submit.prevent="saveName" @keydown.esc="naming = false">
@@ -71,7 +73,8 @@ function drop() {
 </template>
 
 <style scoped>
-header { display: grid; grid-template-columns: clamp(110px, 24cqw, 200px) minmax(0, 1fr); align-items: end; gap: 24px; padding: 28px var(--gut); background: linear-gradient(115deg, var(--mid), var(--deep)); color: #fff; --round: 10px; }
+header { position: relative; display: grid; grid-template-columns: clamp(110px, 24cqw, 200px) minmax(0, 1fr); align-items: end; gap: 24px; padding: 28px var(--gut); background: linear-gradient(115deg, var(--mid), var(--deep)); color: #fff; --round: 10px; }
+header > :not(.scene) { position: relative; }
 h1 { margin: 0 0 6px; font: italic 700 clamp(30px, 5.4cqw, 50px)/1.15 'Playfair Display', Georgia, serif; overflow-wrap: anywhere; }
 p { margin: 0; }
 .cta { display: flex; align-items: center; gap: 6px; margin-top: 16px; }

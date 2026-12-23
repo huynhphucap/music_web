@@ -15,6 +15,8 @@ npm run build    # tạo thư mục dist/, chép lên máy chủ tĩnh nào cũn
   (`src/youtube.js`, `VideoDock.vue`). Khung video phải luôn hiện khi phát và không bị che, theo quy định của YouTube.
 - `src/composables/`: `usePlayer` (phát nhạc, hàng chờ), `useLibrary` (yêu thích, danh sách phát, file người dùng thêm).
 - `src/style.css`: bảng màu. Màu nhấn tự suy ra từ `color` của bài đang phát.
+- `public/nhip/`: sóng nhạc tính sẵn cho từng bài, sinh ra từ `tools/tao_nhip.py`. Thêm MP3 mới thì chạy lại lệnh này.
+- `src/components/MoodScene.vue`: mưa, tuyết, sao, cánh hoa, đốm sáng theo tuyển tập. Tắt được ở cuối trang chủ, và mặc định tắt khi máy bật giảm chuyển động.
 - `tools/tao_nhac.py`: mã sinh ra toàn bộ nhạc có sẵn (cần numpy, ffmpeg).
 
 ## Nguồn nhạc

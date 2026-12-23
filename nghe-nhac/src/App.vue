@@ -105,7 +105,7 @@ onBeforeUnmount(() => {
 			<Transition name="page" mode="out-in">
 				<ListView v-if="list" :key="list.id" :list="list" :empty="empty" @menu="menu.open($event)" />
 				<SideLibrary v-else-if="screen === 'library'" :view="view" @create="create" />
-				<HomeView v-else />
+				<HomeView v-else @menu="menu.open($event)" />
 			</Transition>
 		</main>
 

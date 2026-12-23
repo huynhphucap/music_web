@@ -5,19 +5,21 @@ import CoverArt from './CoverArt.vue'
 import { useLibrary } from '../composables/useLibrary.js'
 import { usePlayer } from '../composables/usePlayer.js'
 
-const { playlists, createPlaylist, toggleInPlaylist, edit, remove } = useLibrary()
+const { notes, writeNote, playlists, createPlaylist, toggleInPlaylist, edit, remove } = useLibrary()
 const { forget } = usePlayer()
 const box = ref(null)
 const song = ref(null)
 const title = ref('')
 const artist = ref('')
 const fresh = ref('')
+const note = ref('')
 
 async function open(s) {
 	song.value = s
 	title.value = s.title
 	artist.value = s.artist
 	fresh.value = ''
+	note.value = notes[s.id] ?? ''
 	await nextTick()
 	box.value.showModal()
 }
@@ -50,6 +52,8 @@ defineExpose({ open })
 				<h2 id="menu-title">{{ song.title }}</h2>
 				<button type="button" class="chip" @click="box.close()">Xong</button>
 			</header>
+			<h3><label for="song-note">Vì sao bạn thích bài này?</label></h3>
+			<textarea id="song-note" v-model="note" rows="2" maxlength="200" placeholder="Một câu cho riêng mình" @input="writeNote(song.id, note.trim())" />
 			<h3>Thêm vào danh sách phát</h3>
 			<label v-for="p in playlists" :key="p.id" class="pick"><input :id="'in-' + p.id" type="checkbox" :checked="p.songs.includes(song.id)" @change="toggleInPlaylist(p.id, song.id)"><i><AppIcon name="check" /></i>{{ p.name }}</label>
 			<form @submit.prevent="create"><input id="new-list" v-model="fresh" placeholder="Tên danh sách mới" aria-label="Tên danh sách mới" maxlength="60" required><button class="solid">Tạo</button></form>
@@ -84,5 +88,7 @@ input:checked + i { background: var(--tint); border-color: var(--tint); color: v
 input:focus-visible + i { outline: 3px solid var(--tint); outline-offset: 2px; }
 form { display: flex; flex-wrap: wrap; gap: 8px; }
 form input { flex: 1 1 180px; }
+textarea { display: block; width: 100%; padding: 10px 14px; border: 2px solid #4b4252; border-radius: 14px; background: var(--night); color: var(--ink); font: 16px/1.5 'Be Vietnam Pro', sans-serif; resize: vertical; }
+textarea::placeholder { color: var(--soft); }
 p { margin: 16px 0 0; font-size: 14px; color: var(--soft); }
 </style>

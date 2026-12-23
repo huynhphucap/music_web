@@ -23,9 +23,12 @@ export const songs = [
 // Tuyển tập theo tâm trạng. `from`–`to`: khung giờ tuyển tập được giới thiệu ở đầu trang.
 // `songs` là các bài đứng đầu; bài trong songs-more.json tự vào tuyển tập theo `groups`.
 const mood = (key, name, note, songs, from, to) => ({
-	id: 'mood-' + key, name, note, from, to,
+	id: 'mood-' + key, name, note, from, to, scene: SCENE[key] ?? 'glow',
 	songs: [...songs, ...[...more, ...hits].filter(s => s.groups.includes(key)).map(s => s.id)],
 })
+
+// Hiệu ứng nền của từng tuyển tập (MoodScene.vue)
+const SCENE = { mua: 'rain', ngu: 'star', giangsinh: 'snow', dongque: 'petal', danca: 'petal', pho: 'star' }
 
 export const moods = [
 	mood('hit', 'Nhạc trẻ đang hot', 'V-pop nổi bật, phát từ kênh YouTube của nghệ sĩ', []),
@@ -41,3 +44,9 @@ export const moods = [
 	mood('danca', 'Dân ca khắp nơi', 'Arirang, Sakura, Greensleeves và bạn bè', []),
 	mood('giangsinh', 'Giáng sinh', 'Chuông, tuyết và những giai điệu cũ', ['dem-thanh-vo-cung']),
 ]
+
+// Bài thuộc nhiều tuyển tập thì lấy hiệu ứng rõ nét nhất
+const scenes = new Map()
+for (const kind of ['glow', 'petal', 'star', 'rain', 'snow'])
+	for (const m of moods) if (m.scene === kind) for (const id of m.songs) scenes.set(id, kind)
+export const sceneOf = id => scenes.get(id) ?? 'glow'

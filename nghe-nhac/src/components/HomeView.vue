@@ -20,13 +20,16 @@ const lately = ref(recent.value) // chốt lúc mở trang để kệ không nh�
 // Mỗi ngày một thứ tự khác, trong ngày thì giữ nguyên
 const day = new Date().toDateString()
 const rank = id => [...day + id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0
-const today = computed(() => [...all.value].sort((a, b) => rank(a.id) - rank(b.id)).slice(0, 14))
+const today = computed(() => all.value.filter(s => !s.yt).sort((a, b) => rank(a.id) - rank(b.id)).slice(0, 14))
+const hot = ['mood-hit', 'mood-remix'].map(id => collection(id))
 const more = ['mood-mua', 'mood-cafe', 'mood-danca'].map(id => collection(id))
 
+const shelf = m => ({ id: m.id, name: m.name, link: '#' + m.id, songs: m.songs.slice(0, 12) })
 const shelves = computed(() => [
+	...hot.map(shelf),
 	{ id: 'all', name: 'Dành cho bạn', link: '#songs', songs: today.value },
 	{ id: 'recent', name: 'Vừa nghe gần đây', songs: pick(lately.value) },
-	...more.map(m => ({ id: m.id, name: m.name, link: '#' + m.id, songs: m.songs.slice(0, 12) })),
+	...more.map(shelf),
 ].filter(s => s.songs.length))
 
 const press = (song, list) => song.id === current.value.id ? toggle() : play(song, list)
@@ -75,8 +78,9 @@ const slide = (e, by) => {
 		</section>
 
 		<footer>
-			<h2>Nhạc sạch bản quyền</h2>
+			<h2>Nguồn nhạc</h2>
 			<p>Các bài sáng tác riêng do máy tính soạn và tổng hợp âm thanh, phát hành theo CC0. Nhạc cổ điển, dân ca và Giáng sinh là giai điệu đã thuộc phạm vi công cộng, bản thu được tạo mới. File bạn thêm chỉ nằm trong trình duyệt này, không tải lên mạng, nên hãy giữ file gốc.</p>
+			<p>Nhạc trẻ và remix thuộc về nghệ sĩ và hãng đĩa. Trang này không lưu bản nhạc nào của họ, chỉ mở video bằng trình phát của YouTube, nên có thể có quảng cáo và cần có mạng. Trang chỉ kết nối tới YouTube khi bạn bấm nghe một bài như vậy.</p>
 		</footer>
 	</div>
 </template>

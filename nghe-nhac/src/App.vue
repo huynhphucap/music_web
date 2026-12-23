@@ -7,12 +7,13 @@ import NowPlaying from './components/NowPlaying.vue'
 import PlayerBar from './components/PlayerBar.vue'
 import SideLibrary from './components/SideLibrary.vue'
 import SongMenu from './components/SongMenu.vue'
+import VideoDock from './components/VideoDock.vue'
 import { useLibrary } from './composables/useLibrary.js'
 import { usePlayer } from './composables/usePlayer.js'
 import { plain } from './format.js'
 
 const { all, notice, load, add, collection, createPlaylist } = useLibrary()
-const { current, time, duration, toggle, seek } = usePlayer()
+const { video, current, time, duration, toggle, seek } = usePlayer()
 
 const EMPTY = {
 	liked: 'Chưa có bài nào. Bấm trái tim ở một bài để cất vào đây.',
@@ -82,7 +83,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<div class="shell tone" :class="{ dragging }" :style="{ '--c': current.color }" @dragover.prevent="dragging = true" @dragleave.self="dragging = false" @drop.prevent="onDrop">
+	<div class="shell tone" :class="{ dragging, 'has-video': video, cinema: video && sheet }" :style="{ '--c': current.color }" @dragover.prevent="dragging = true" @dragleave.self="dragging = false" @drop.prevent="onDrop">
 		<header class="top">
 			<a class="brand" href="#home" aria-label="Góc nhạc của tôi, về trang chủ">
 				<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" /><path d="M11 26V15M17 29V11M23 25v-9M29 28V13" /></svg>
@@ -103,6 +104,8 @@ onBeforeUnmount(() => {
 			</Transition>
 		</main>
 
+		<VideoDock class="video" :big="sheet" @size="sheet = !sheet" />
+
 		<aside class="panel right" aria-label="Đang phát"><NowPlaying @menu="menu.open($event)" /></aside>
 
 		<div class="panel foot">
@@ -114,7 +117,7 @@ onBeforeUnmount(() => {
 			</nav>
 		</div>
 
-		<Transition name="sheet"><div v-if="sheet" class="sheet" role="dialog" aria-label="Đang phát"><NowPlaying sheet @close="sheet = false" @menu="menu.open($event)" /></div></Transition>
+		<Transition name="sheet"><div v-if="sheet && !video" class="sheet" role="dialog" aria-label="Đang phát"><NowPlaying sheet @close="sheet = false" @menu="menu.open($event)" /></div></Transition>
 		<SongMenu ref="menu" />
 		<div class="toast" role="status" aria-live="polite">
 			<Transition name="page"><p v-if="notice">{{ notice.text }} <button v-if="notice.undo" type="button" @click="notice.undo()">Hoàn tác</button></p></Transition>
@@ -138,6 +141,9 @@ onBeforeUnmount(() => {
 .side { grid-area: side; }
 main { grid-area: main; position: relative; container-type: inline-size; --gut: clamp(16px, 2.2vw, 30px); }
 .right { grid-area: right; }
+.video { grid-area: video; }
+.video.big { grid-area: 1 / 1 / -2 / -1; z-index: 5; }
+.has-video { grid-template: "top top top" auto "side main video" auto "side main right" minmax(0, 1fr) "foot foot foot" auto / 270px minmax(0, 1fr) 310px; }
 .foot { grid-area: foot; overflow: hidden; }
 .tabs { display: none; }
 .sheet { position: fixed; inset: 0; z-index: 5; overflow: hidden auto; background: var(--night); padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -149,12 +155,15 @@ main { grid-area: main; position: relative; container-type: inline-size; --gut: 
 .toast { position: fixed; z-index: 6; left: 16px; right: 16px; bottom: 112px; display: grid; justify-items: center; pointer-events: none; }
 .toast p { margin: 0; padding: 12px 18px; border-radius: 12px; background: #f6f1f3; color: var(--night); box-shadow: 0 8px 30px #0008; pointer-events: auto; }
 .toast button { min-height: 32px; border: 0; background: none; color: #a3182f; font: 600 16px 'Be Vietnam Pro', sans-serif; cursor: pointer; }
+.cinema .toast { top: auto; bottom: 14px; }
 @media (max-width: 1179px) {
 	.shell { grid-template: "top top" auto "side main" minmax(0, 1fr) "foot foot" auto / 230px minmax(0, 1fr); }
+	.has-video { grid-template: "top top" auto "side main" minmax(0, 1fr) "video main" auto "foot foot" auto / 230px minmax(0, 1fr); }
 	.right { display: none; }
 }
 @media (max-width: 860px) {
 	.shell { grid-template: "top" auto "main" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); gap: 6px; padding: 6px 0 0; }
+	.has-video { grid-template: "top" auto "main" minmax(0, 1fr) "video" auto "foot" auto / minmax(0, 1fr); }
 	.side { display: none; }
 	.top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 2px 12px; }
 	.panel { border-radius: 0; }
@@ -163,6 +172,7 @@ main { grid-area: main; position: relative; container-type: inline-size; --gut: 
 	.tabs a { display: grid; justify-items: center; padding: 6px 0 8px; color: var(--soft); font-size: 13px; text-decoration: none; }
 	.tabs a[aria-current] { color: var(--tint); }
 	.toast { bottom: 150px; }
+	.has-video:not(.cinema) .toast { top: 70px; bottom: auto; }
 }
 @media (max-width: 560px) { .brand span, .top .chip span { display: none; } .top .chip { width: 44px; padding: 0; justify-content: center; } }
 </style>

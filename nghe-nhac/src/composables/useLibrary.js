@@ -52,6 +52,18 @@ function renamePlaylist(id, name) {
 	playlists.value.find(x => x.id === id).name = name
 }
 
+// Bỏ bài khỏi một danh sách phát; bài vẫn còn trong thư viện
+function dropFromPlaylist(id, song) {
+	const list = playlists.value.find(x => x.id === id)
+	const at = list.songs.indexOf(song.id)
+	if (at < 0) return
+	list.songs.splice(at, 1)
+	say(`Đã bỏ “${song.title}” khỏi “${list.name}”.`, () => {
+		list.songs.splice(at, 0, song.id)
+		notice.value = null
+	})
+}
+
 function deletePlaylist(id) {
 	const at = playlists.value.findIndex(x => x.id === id)
 	const [gone] = playlists.value.splice(at, 1)
@@ -152,7 +164,7 @@ export function useLibrary() {
 	return {
 		owner, notes, writeNote,
 		all, recent, playlists, pick, collection, heard,
-		createPlaylist, toggleInPlaylist, renamePlaylist, deletePlaylist,
+		createPlaylist, toggleInPlaylist, renamePlaylist, deletePlaylist, dropFromPlaylist,
 		own, liked, notice, files, load, add, edit, remove, toggleLike, say,
 	}
 }

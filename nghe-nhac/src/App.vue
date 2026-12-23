@@ -13,7 +13,7 @@ import { usePlayer } from './composables/usePlayer.js'
 import { plain } from './format.js'
 
 const { all, notice, load, add, collection, createPlaylist } = useLibrary()
-const { video, current, time, duration, toggle, seek } = usePlayer()
+const { dismissVideo, video, current, time, duration, toggle, seek } = usePlayer()
 
 const EMPTY = {
 	liked: 'Chưa có bài nào. Bấm trái tim ở một bài để cất vào đây.',
@@ -42,6 +42,11 @@ function onHash() {
 	view.value = readHash()
 	query.value = ''
 	sheet.value = false
+}
+
+function closeVideo() {
+	sheet.value = false
+	dismissVideo()
 }
 
 const create = () => { location.hash = createPlaylist() }
@@ -104,7 +109,7 @@ onBeforeUnmount(() => {
 			</Transition>
 		</main>
 
-		<VideoDock class="video" :big="sheet" @size="sheet = !sheet" />
+		<VideoDock class="video" :big="sheet" @size="sheet = !sheet" @close="closeVideo" />
 
 		<aside class="panel right" aria-label="Đang phát"><NowPlaying @menu="menu.open($event)" /></aside>
 

@@ -144,6 +144,14 @@ function closeVideo() {
 	playing.value = waiting.value = false
 }
 
+// Nút tắt video: dừng hẳn, lần sau bấm phát thì video chạy lại từ đầu
+function dismissVideo() {
+	turn++
+	closeVideo()
+	loadedId = null
+	time.value = duration.value = 0
+}
+
 function videoFailed(text) {
 	playing.value = waiting.value = false
 	// Đang nghe nối tiếp thì bỏ qua bài lỗi, nhưng không nhảy mãi khi mất mạng
@@ -271,5 +279,5 @@ if ('mediaSession' in navigator) {
 }
 
 export function usePlayer() {
-	return { video, videoBox, trouble, current, playing, waiting, time, duration, volume, shuffle, repeat, direction, upcoming, play, toggle, next, prev, seek, toggleShuffle, cycleRepeat, forget }
+	return { dismissVideo, video, videoBox, trouble, current, playing, waiting, time, duration, volume, shuffle, repeat, direction, upcoming, play, toggle, next, prev, seek, toggleShuffle, cycleRepeat, forget }
 }

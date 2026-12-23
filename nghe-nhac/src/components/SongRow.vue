@@ -4,12 +4,12 @@ import CoverArt from './CoverArt.vue'
 import EqBars from './EqBars.vue'
 import { clock } from '../format.js'
 
-defineProps({ song: Object, active: Boolean, playing: Boolean, liked: Boolean })
-const emit = defineEmits(['play', 'like', 'menu'])
+defineProps({ song: Object, active: Boolean, playing: Boolean, liked: Boolean, drop: String })
+const emit = defineEmits(['play', 'like', 'menu', 'drop'])
 </script>
 
 <template>
-	<li :class="{ active }">
+	<li :class="{ active, droppable: drop }">
 		<button class="main" type="button" :aria-current="active || undefined" @click="emit('play')">
 			<span class="art">
 				<CoverArt :cover="song.cover" :name="song.title" :color="song.color" />
@@ -20,6 +20,7 @@ const emit = defineEmits(['play', 'like', 'menu'])
 			<span class="time">{{ song.yt ? '' : clock(song.duration ?? NaN) }}</span>
 		</button>
 		<button type="button" class="icon heart" :class="{ on: liked }" :aria-pressed="liked" :aria-label="`Yêu thích ${song.title}`" @click="emit('like')"><AppIcon name="heart" /></button>
+		<button v-if="drop" type="button" class="icon" :aria-label="`${drop}: ${song.title}`" :title="drop" @click="emit('drop')"><AppIcon :name="song.own && drop === 'Xoá bài' ? 'trash' : 'close'" /></button>
 		<button type="button" class="icon" :aria-label="`Tuỳ chọn cho ${song.title}`" @click="emit('menu')"><AppIcon name="more" /></button>
 	</li>
 </template>
@@ -40,5 +41,8 @@ b { font-weight: 600; overflow-wrap: anywhere; }
 @container (max-width: 640px) {
 	.main { grid-template-columns: 48px minmax(0, 1fr) 40px; gap: 12px; padding-inline: 4px; }
 	.license { display: none; }
+	.droppable .main { grid-template-columns: 48px minmax(0, 1fr); }
+	.droppable .time { display: none; }
+	.droppable .icon { width: 40px; }
 }
 </style>

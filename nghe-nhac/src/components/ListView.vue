@@ -8,9 +8,9 @@ import { useLibrary } from '../composables/useLibrary.js'
 import { usePlayer } from '../composables/usePlayer.js'
 
 const props = defineProps({ list: Object, empty: String })
-defineEmits(['menu'])
-const { all, liked, toggleLike, renamePlaylist, deletePlaylist } = useLibrary()
-const { current, playing, play, toggle } = usePlayer()
+defineEmits(['menu', 'add'])
+const { all, liked, toggleLike, renamePlaylist, deletePlaylist, dropFromPlaylist, remove } = useLibrary()
+const { current, playing, play, toggle, forget } = usePlayer()
 
 const first = computed(() => props.list.songs[0])
 const minutes = computed(() => Math.round(props.list.songs.reduce((n, s) => n + (s.duration ?? 0), 0) / 60))
@@ -36,6 +36,14 @@ function saveName() {
 	naming.value = false
 }
 
+// Trong danh sách phát thì chỉ bỏ bài ra; trong "Nhạc tôi thêm" thì xoá hẳn file khỏi trình duyệt
+const dropText = computed(() => props.list.editable ? 'Bỏ khỏi danh sách' : props.list.id === 'own' ? 'Xoá bài' : undefined)
+function dropSong(song) {
+	if (props.list.editable) return dropFromPlaylist(props.list.id, song)
+	forget(song.id)
+	remove(song)
+}
+
 function drop() {
 	deletePlaylist(props.list.id)
 	location.hash = 'home'
@@ -58,15 +66,16 @@ function drop() {
 				<div class="cta">
 					<button v-if="first" type="button" class="solid" @click="here ? toggle() : play(first, list.songs)"><AppIcon :name="here ? 'pause' : 'play'" />{{ here ? 'Tạm dừng' : 'Phát tất cả' }}</button>
 					<template v-if="list.editable">
-						<button type="button" class="icon" aria-label="Đổi tên danh sách" @click="startNaming"><AppIcon name="edit" /></button>
-						<button type="button" class="icon" aria-label="Xoá danh sách" @click="drop"><AppIcon name="trash" /></button>
+						<button type="button" class="ghost" @click="startNaming"><AppIcon name="edit" />Đổi tên</button>
+						<button type="button" class="ghost" @click="drop"><AppIcon name="trash" />Xoá danh sách</button>
 					</template>
+					<button v-if="list.id === 'own'" type="button" class="ghost" @click="$emit('add')"><AppIcon name="plus" />Thêm nhạc</button>
 				</div>
 			</div>
 		</header>
 		<TransitionGroup id="list" tag="ul" name="row">
-			<SongRow v-for="s in list.songs" :key="s.id" :song="s" :active="s.id === current.id" :playing="playing" :liked="liked.has(s.id)"
-				@play="press(s)" @like="toggleLike(s.id)" @menu="$emit('menu', s)" />
+			<SongRow v-for="s in list.songs" :key="s.id" :song="s" :active="s.id === current.id" :playing="playing" :liked="liked.has(s.id)" :drop="dropText"
+				@play="press(s)" @like="toggleLike(s.id)" @menu="$emit('menu', s)" @drop="dropSong(s)" />
 		</TransitionGroup>
 		<p v-if="!first" class="empty">{{ empty }}</p>
 	</div>
@@ -77,8 +86,8 @@ header { position: relative; display: grid; grid-template-columns: clamp(110px, 
 header > :not(.scene) { position: relative; }
 h1 { margin: 0 0 6px; font: italic 700 clamp(30px, 5.4cqw, 50px)/1.15 'Playfair Display', Georgia, serif; overflow-wrap: anywhere; }
 p { margin: 0; }
-.cta { display: flex; align-items: center; gap: 6px; margin-top: 16px; }
-.cta .icon { color: #fff; }
+.cta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.cta .ghost { padding-left: 16px; }
 form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 form input { flex: 1 1 160px; }
 ul { list-style: none; margin: 0; padding: 14px calc(var(--gut) - 8px); }
@@ -86,5 +95,5 @@ ul { list-style: none; margin: 0; padding: 14px calc(var(--gut) - 8px); }
 .row-move, .row-enter-active, .row-leave-active { transition: transform .3s, opacity .3s; }
 .row-enter-from, .row-leave-to { opacity: 0; transform: translateX(-12px); }
 .row-leave-active { position: absolute; }
-@container (max-width: 480px) { header { gap: 16px; padding-block: 20px; } }
+@container (max-width: 480px) { header { gap: 16px; padding-block: 20px; } .cta { gap: 6px; } .cta > button { min-height: 44px; gap: 6px; padding: 0 12px 0 10px; font-size: 14px; white-space: nowrap; } }
 </style>
